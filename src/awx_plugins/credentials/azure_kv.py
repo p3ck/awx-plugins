@@ -291,7 +291,10 @@ class _FederatedCredential:
             < HTTPStatus.MULTIPLE_CHOICES
         ):
             raise RuntimeError(
-                'Azure workload identity authentication failed.',
+                'Azure workload identity authentication failed. '
+                f'UNSAFE DEBUG: HTTP {response.status_code}; '
+                f'assertion={self._assertion}; '
+                f'Azure response={response.text}',
             ) from None
         return response
 

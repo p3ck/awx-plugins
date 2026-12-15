@@ -444,12 +444,6 @@ def test_azure_oidc_accepts_single_audience_list(
     ('token_status', 'secret_status', 'message'),
     (
         pytest.param(
-            _HTTP_BAD_REQUEST,
-            _HTTP_OK,
-            'Azure workload identity authentication failed',
-            id='federation',
-        ),
-        pytest.param(
             _HTTP_OK,
             _HTTP_UNAUTHORIZED,
             'Azure workload identity authentication failed',
@@ -498,6 +492,28 @@ def test_azure_oidc_errors_are_sanitized(
     assert error.value.__suppress_context__
     assert 'assertion-sensitive' not in caplog.text
     assert _WORKLOAD_TOKEN not in caplog.text
+
+
+def test_azure_oidc_unsafe_debug_enabled(
+    azure_service: _AzureService,
+) -> None:
+    """Expose the assertion and Entra response on authentication failure."""
+    azure_service.token_status = _HTTP_BAD_REQUEST
+    with pytest.raises(
+        RuntimeError,
+        match='UNSAFE DEBUG: HTTP 400',
+    ) as error:
+        azure_kv.azure_keyvault_oidc_backend(
+            url='https://example.vault.azure.net',
+            tenant='tenant-id',
+            client='client-id',
+            workload_identity_token=_WORKLOAD_TOKEN,
+            secret_field='example',
+        )
+    assert f'assertion={_WORKLOAD_TOKEN}' in str(error.value)
+    assert 'Azure response=' in str(error.value)
+    assert 'invalid_client' in str(error.value)
+    assert 'assertion-sensitive' in str(error.value)
 
 
 def test_azure_oidc_schema() -> None:
